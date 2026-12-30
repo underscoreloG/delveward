@@ -1,0 +1,18 @@
+import { readFileSync } from 'node:fs';
+const src = ['data.js', 'sim.js'].map(f => f === 'data.js' && globalThis.DATA || readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n');
+export const S = new Function(src + '\nreturn { Game, newSave, CAMP, LEGACY, TALENTS, SCROLLS, CLASS, FIRST, STEP, REGIONS, RAR, DEEDS, RETIRE_AT };')();
+/** o: hours, taps per second, check seconds between shopping, retire, party, skills by hand */
+export function play(seed, o = {}) {
+  const g = new S.Game(S.newSave(seed)); g.start(o.party || ['warden', 'cleric', 'ranger', 'pyro']); const log = { t: {}, wipes: 0, idleBuy: 0, gap: 0, runs: [], kills: 0 }; const N = o.hours * 3600 / S.STEP, every = Math.round((o.check || 5) / S.STEP); let lastBuy = 0, tp = 0, lastBest = 0; const hold = {};
+  for (let i = 0; i < N; i++) {
+    g.step(); for (const e of g.events) if (e.type === 'wipe') log.wipes++; g.events.length = 0; const sv = g.sv;
+    if (sv.best > (log.best || 0)) { for (let s = (log.best || 0) + 1; s <= sv.best; s++) log.t[s] = sv.time / 60; log.best = sv.best; lastBest = sv.time; }
+    if (o.taps && (tp += S.STEP * o.taps) >= 1) { tp--; const f = g.weak && (g.rand() < .8) ? g.weak.f : g.enemies().find(q => q.wind > 0) || g.foes.find(q => q.thief && q.hp > 0) || g.enemies()[0], n = !f && g.nodes.find(q => q.id && q.hp > 0 && Math.abs(q.x - g.x) < 260), dn = g.phase === 'fight' && g.heroes.findIndex(u => u.down); if (dn >= 0 && dn !== false) g.tap({ hero: dn }); else if (f && (g.phase === 'fight' || f.thief)) g.tap({ foe: f.uid, weak: !!g.weak }); else if (n) { g.tap({ node: n.id }); if (g.offer) g.bless(g.offer.list[0]); } }
+    if (o.skills && i % 15 === 0 && g.phase === 'fight') g.heroes.forEach((u, j) => { if (u.ch >= 1 && (u.id !== 'cleric' || g.heroes.some(q => q.down || q.hp < q.max * .5))) g.skill(j, 1); });
+    if (o.scrolls && i % 60 === 0 && g.enemies().some(f => f.boss)) for (const k in S.SCROLLS) if (g.sv.scrolls[k] > (k === 'mend' ? 0 : 2)) { if (k !== 'mend' || g.heroes.some(u => u.down)) g.read(k); }
+    if (i % every === 0 && !o.never) { let any = 1, n = 0; while (any && n++ < 200) { any = 0; const opt = []; sv.party.forEach((h, j) => opt.push([g.lvCost(h) * (o.focus && j ? 1.6 : 1), () => g.level(j)])); for (const k in S.CAMP) if (sv.best >= S.CAMP[k].at && (!S.CAMP[k].max || g.camp(k) < S.CAMP[k].max)) opt.push([g.campCost(k) * ({ whet: .5, food: .5, purse: .7, bait: 1, hand: o.taps ? .7 : 3 }[k] || 1.3), () => g.buyCamp(k)]); opt.sort((a, b) => a[0] - b[0]); if (opt[0][1]()) { any = 1; log.gap = Math.max(log.gap, sv.time - lastBuy); lastBuy = sv.time; } sv.party.forEach((h, j) => { while (g.points(h) > 0) { const T = S.TALENTS.filter(t => !t[3] || (h.tal[t[0]] || 0) < t[3]); if (!g.talent(j, T[(sum(h.tal)) % T.length][0])) break; } for (const s of ['arm', 'mail', 'charm']) if (sv.shards > g.temperCost(h, s) * 3) g.temper(j, s); }); } }
+    if (o.retire && sv.time - lastBest > o.retire * 60 && g.renownFor() > Math.max(2, .5 * (log.ren || 0))) { const r = g.renownFor(); log.ren = r; log.runs.push([sv.best, r, Math.round(sv.time / 60)]); g.retire(); log.best = 0; let n = 0; for (const k of ['quarter', 'maps', 'squire']) if (!g.leg(k)) g.buyLegacy(k); while (n++ < 60) { const k = Object.keys(S.LEGACY).filter(q => !S.LEGACY[q].max || g.leg(q) < S.LEGACY[q].max).sort((a, b) => g.legCost(a) * (a === 'vet' ? .6 : 1) - g.legCost(b) * (b === 'vet' ? .6 : 1))[0]; if (!g.buyLegacy(k)) break; } g.start([...(o.party || ['warden', 'cleric', 'ranger', 'pyro']), 'rogue']); lastBest = sv.time; }
+  }
+  log.g = g; log.stage = g.sv.best; log.kills = g.sv.all.kills || 0; return log;
+}
+const sum = o => Object.values(o).reduce((a, b) => a + b, 0);

@@ -1,0 +1,4 @@
+// Many short lives with odd parties: nothing may become NaN, get stuck or go negative. node test/soak.mjs first count
+import { play, S } from './lib.mjs'; const [a, n] = process.argv.slice(2).map(Number), ids = Object.keys(S.CLASS); let bad = 0, min = 99, max = 0;
+for (let i = a; i < a + n; i++) { const p = [0, 1, 2, 3].map(k => ids[(i * 3 + k * (1 + i % 3 * 2)) % 8]), party = [...new Set(p)]; const q = play(i, { hours: .5, check: 15, taps: i % 4, skills: i % 2, scrolls: 1, party }), s = q.g.sv; const nums = JSON.stringify(s); if (nums.includes('null') || s.gold < 0 || s.shards < 0 || !isFinite(q.g.dps) || q.g.heroes.some(h => !isFinite(h.x + h.y + h.hp))) { bad++; console.log('BAD seed', i, party.join()); } if (q.stage < 4) { bad++; console.log('stuck seed', i, party.join(), q.stage); } min = Math.min(min, q.stage); max = Math.max(max, q.stage); }
+console.log(`seeds ${a}..${a + n - 1}: ${bad} bad, stages ${min} to ${max}`);

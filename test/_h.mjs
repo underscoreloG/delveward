@@ -1,0 +1,5 @@
+// Helpers for the real-input scenarios: find a thing on the page and press it as a player would
+export const kit = ({ ev, mouse, sleep }) => { const R = { ok: 0, bad: 0 }; return { R,
+  is(name, v) { if (v) R.ok++; else { R.bad++; console.log('FAIL', name); } }, done(n) { console.log(`${n}: ${R.ok} ok, ${R.bad} failed`); },
+  async press(q, text) { const p = await ev(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(q)})].filter(e=>e.getClientRects().length&&(${JSON.stringify(text || '')}===''||e.textContent.includes(${JSON.stringify(text || '')})))[0];if(!e)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,t=document.elementFromPoint(x,y);return {x,y,hit:!!t&&(t===e||e.contains(t))}})()`); if (!p || !p.hit) { console.log('FAIL cannot press', q, text || '', JSON.stringify(p)); R.bad++; return false; } await mouse('click', p.x, p.y); await sleep(120); return p; },
+  foe: () => ev(`(()=>{const G=__game,v=G.v,f=G.g.enemies().find(f=>f.sx);if(!f||G.g.phase!=='fight')return null;const[x,y]=v.scr(f.sx,f.sy-(f.top||30)/2);return{x:x/v.dpr,y:y/v.dpr}})()`) }; };

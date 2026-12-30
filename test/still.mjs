@@ -1,0 +1,1 @@
+export default async ({ ev, shot }) => { console.log(await ev('ok.then(()=>1)')); const L = JSON.parse(process.env.L || '[[1,0,260]]'); for (const [s, d, n] of L) { console.log(s, d, await ev(`go(${s},${d},${n})`)); await shot(`s${s}${d ? 'd' : ''}_${n}`); } };

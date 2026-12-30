@@ -1,0 +1,5 @@
+// Try numbers without touching data.js: node test/tune.mjs '{"FOE_HP_UP":1.36}' hours
+import { readFileSync } from 'node:fs'; const set = JSON.parse(process.argv[2] || '{}'), H = +process.argv[3] || 2;
+let d = readFileSync(new URL('../src/data.js', import.meta.url), 'utf8'); for (const k in set) { const n = d.replace(new RegExp('\\b' + k + ' = [\\d.]+'), k + ' = ' + set[k]); if (n === d) throw Error(k); d = n; }
+globalThis.DATA = d; const { play } = await import('./lib.mjs'); const B = { idle: { check: 60 }, active: { check: 10, taps: 3, skills: 1, scrolls: 1 }, ...(process.argv[4] ? { retire: { check: 30, taps: 1, skills: 1, scrolls: 1, retire: 25 } } : {}) };
+for (const [n, o] of Object.entries(B)) { const r = [1, 2, 3].map(s => play(s, { hours: n === 'retire' ? +process.argv[4] : H, ...o })), med = f => r.map(f).sort((a, b) => a - b)[1]; console.log(n.padEnd(7), 'stage', med(q => q.stage), 'wipes', med(q => q.wipes), [2, 3, 4, 5, 6, 8, 11, 13, 16, 18, 21, 26, 31, 36, 41].map(s => { const v = med(q => q.t[s] ?? 9999); return s + ':' + (v > 9000 ? '-' : v.toFixed(0)); }).join(' '), n === 'retire' ? JSON.stringify(r[0].runs) : ''); }
